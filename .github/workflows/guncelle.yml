@@ -1,0 +1,62 @@
+name: Listeyi güncelle
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: liste
+
+jobs:
+  guncelle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 -m unittest
+      # The titles never enter the repository, where search engines could read them: the state lives in the Actions
+      # cache. Without a cache the next run simply reads every page again.
+      - uses: actions/cache/restore@v6
+        with:
+          path: durum.json
+          key: durum-${{ github.run_id }}
+          restore-keys: durum-
+      - run: cp durum.json onceki.json 2>/dev/null || true
+      - run: python3 liste.py cikti
+        env:
+          A_SITESI: ${{ secrets.A_SITESI }}
+          B_SITESI: ${{ secrets.B_SITESI }}
+      # Publish first, then save the state: a failed publish leaves the state old, so the next run tries again.
+      # Nothing new: no page is published and nothing is saved.
+      - id: durum
+        run: |
+          if cmp -s durum.json onceki.json && [ "$GITHUB_EVENT_NAME" = schedule ]; then y=hayir; else y=evet; fi
+          echo "yayinla=$y" >> "$GITHUB_OUTPUT"
+      - if: steps.durum.outputs.yayinla == 'evet'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: cikti
+      - if: steps.durum.outputs.yayinla == 'evet'
+        uses: actions/deploy-pages@v5
+      - if: steps.durum.outputs.yayinla == 'evet'
+        uses: actions/cache/save@v6
+        with:
+          path: durum.json
+          key: durum-${{ github.run_id }}
+      # GitHub stops the schedule of a repository without commits for 60 days: one small commit a month.
+      - run: |
+          date +%Y-%m > ay.txt
+          git add ay.txt
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Yeni ay"
+          git push -q
