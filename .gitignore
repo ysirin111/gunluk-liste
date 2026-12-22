@@ -2,3 +2,5 @@ cikti/
 __pycache__/
 durum.json
 onceki.json
+.wrangler/
+node_modules/
