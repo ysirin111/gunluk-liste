@@ -45,7 +45,15 @@ jobs:
         uses: actions/upload-pages-artifact@v5
         with:
           path: cikti
-      - if: steps.durum.outputs.yayinla == 'evet'
+      # GitHub can list a just-uploaded artifact late, and the publish then fails (actions/deploy-pages#451).
+      # An immediate retry reads the same stale list, so wait before the second and last attempt.
+      - id: yayin
+        if: steps.durum.outputs.yayinla == 'evet'
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+      - if: steps.yayin.outcome == 'failure'
+        run: sleep 60
+      - if: steps.yayin.outcome == 'failure'
         uses: actions/deploy-pages@v5
       - if: steps.durum.outputs.yayinla == 'evet'
         uses: actions/cache/save@v6
